@@ -1,0 +1,620 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Teen Gotiyan</title>
+<meta name="claude:search" content="Teen Gotiyan, also called Three Men's Morris or 3x3 shatranj: a small strategy board game on a carved wooden board. Two players each place three stones, then slide them along the lines to make three in a row. Play against the computer at three levels, with two players on one device, or online: see who else has the game open, invite them, and talk with text or spoken messages read aloud, with sounds and a score tally.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: warm, village-courtyard, playful but calm
+   IDEA: a board scratched on a carved walnut slab, stones from the river
+   PICTURE: the board itself, big, with glossy apricot and snow stones
+   COLOUR and TYPE: walnut wood, apricot orange vs snow white, valley blue ground; Baloo 2
+   LAYOUT: title + developer, mode bar, status, board, scores, rules */
+:root{color-scheme:light dark;--bg:light-dark(#e9f2f8,#0c1a2b);--ink:light-dark(#12263d,#eef4fa);--card:light-dark(#fff,#13263c);--line:light-dark(#dbe6ef,#24405e);--muted:light-dark(#4a6078,#a9bccf);--apr:#ff8a1f;--aprInk:light-dark(#b35300,#ffab55)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Baloo 2",system-ui,sans-serif;overflow-x:clip}
+button{font:inherit;cursor:pointer}
+button:focus-visible{outline:3px solid var(--apr);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+.wrap{max-width:540px;margin:0 auto;padding:16px max(3vw,12px) 28px}
+h1{font-size:clamp(28px,6vw,38px);line-height:1.05;margin:4px 0 2px}
+h1 span{color:var(--apr)}
+.dev{margin:0 0 12px;color:var(--muted);font-size:15px}.dev b{color:var(--ink)}
+.seg{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px}
+.seg button{min-height:42px;border-radius:999px;border:1px solid var(--line);background:var(--card);color:var(--ink);padding:0 14px;font-size:15px}
+.seg button[aria-pressed=true]{background:var(--apr);border-color:var(--apr);color:#3a1a00;font-weight:700}
+.status{display:flex;align-items:center;gap:10px;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:10px 14px;margin:10px 0;min-height:56px}
+.status .dot{width:26px;height:26px;border-radius:50%;flex:none}
+.status p{margin:0;font-size:17px;font-weight:500;line-height:1.25}
+.status small{display:block;color:var(--muted);font-size:14px;font-weight:400}
+.slab{background:#7a4c2a;border-radius:24px;padding:14px;box-shadow:inset 0 -7px 0 #5e3a1f,inset 0 3px 0 #9c6a42}
+.slab svg{display:block;width:100%;height:auto;touch-action:manipulation}
+.hand{display:flex;justify-content:space-between;color:#ffe9cf;font-size:14px;padding:0 6px 8px;gap:8px}
+.hand span{display:flex;align-items:center;gap:4px;white-space:nowrap}
+.mini{width:14px;height:14px;border-radius:50%;display:inline-block}
+.pt{cursor:pointer}
+.stone{transition:transform .28s cubic-bezier(.3,1.4,.5,1)}
+.sel circle.body{stroke:#fff7c2;stroke-width:5}
+.tgt{animation:pulse 1s ease-in-out infinite}
+@keyframes pulse{50%{opacity:.35}}
+.win circle.body{stroke:#7dff9b;stroke-width:5}
+.acts{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px}
+.acts button{min-height:48px;border-radius:14px;border:0;font-weight:700;font-size:17px;background:#fff3e0;color:#5a3516;box-shadow:0 4px 0 #d9c3a3}
+.acts button.pri{background:var(--apr);color:#3a1a00;box-shadow:0 4px 0 #c25f00}
+.acts button:active{transform:translateY(3px);box-shadow:none}
+.acts button[aria-pressed=false]{opacity:.6}
+</style>
+<div class="wrap">
+  <h1>Teen <span>Gotiyan</span></h1>
+  <p class="dev">Game developer: <b>Basharat Ahmad Hassan</b></p>
+
+  <div class="seg" role="group" aria-label="Mode">
+    <button id="mCpu" aria-pressed="true">vs Computer</button>
+    <button id="m2p" aria-pressed="false">2 Players</button>
+    <button id="mNet" aria-pressed="false">🌍 Online</button>
+  </div>
+  <div class="seg" role="group" aria-label="Difficulty" id="diffs">
+    <button data-d="1" aria-pressed="false">Easy</button>
+    <button data-d="2" aria-pressed="true">Medium</button>
+    <button data-d="3" aria-pressed="false">Hard</button>
+  </div>
+
+  <section class="netp" id="net" hidden>
+    <div id="netLobby">
+      <p class="nh">Play a friend on another phone, anywhere in the world.</p>
+      <input id="netName" maxlength="20" placeholder="Your name" aria-label="Your name">
+      <button class="nb pri" id="createBtn">Create game</button>
+      <div class="nrow"><input id="codeIn" maxlength="4" placeholder="Code" aria-label="Game code" autocapitalize="characters"><button class="nb" id="joinBtn">Join game</button></div>
+      <div class="nerr" id="netErr" role="alert"></div>
+    </div>
+    <div class="who">
+      <div class="wh"><b>Online now</b><span id="onCount"></span></div>
+      <ul id="peerList" class="plist"><li class="nh">Looking for players…</li></ul>
+      <p class="nh" id="invMsg" aria-live="polite"></p>
+    </div>
+    <div id="netRoom" hidden>
+      <div class="nrow ctr"><span>Game code</span><b class="code" id="codeOut"></b><button class="nb sm" id="copyBtn">Copy</button></div>
+      <p class="nh" id="netInfo"></p>
+      <button class="nb sm" id="leaveBtn">Leave game</button>
+    </div>
+  </section>
+<style>
+.netp{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:12px 14px;margin:6px 0 4px;display:flex;flex-direction:column;gap:8px}
+.netp[hidden]{display:none}
+#netLobby,#netRoom{display:flex;flex-direction:column;gap:8px}#netLobby[hidden],#netRoom[hidden]{display:none}
+.nh{margin:0;color:var(--muted);font-size:15px}
+.netp input{min-height:44px;border-radius:12px;border:1px solid var(--line);background:var(--bg);color:var(--ink);padding:0 12px;font:inherit;font-size:16px;flex:1}
+#codeIn{text-transform:uppercase;letter-spacing:.2em;text-align:center}
+.nrow{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.nrow.ctr span{color:var(--muted)}
+.nb{min-height:44px;border-radius:12px;border:1px solid var(--line);background:var(--bg);color:var(--ink);padding:0 16px;font-weight:700}
+.nb.pri{background:var(--apr);border-color:var(--apr);color:#3a1a00}.nb.sm{min-height:40px;font-size:14px;padding:0 12px}
+.code{font-size:30px;letter-spacing:.18em;color:var(--aprInk);line-height:1}
+.nerr{color:light-dark(#b3261e,#ffb4ab);font-size:14px;min-height:1.2em}
+</style>
+  <div class="status" aria-live="polite"><span class="dot" id="sDot"></span><p id="sTxt">Apricot to place a stone</p></div>
+
+  <div class="slab">
+    <div class="hand"><span id="h1"></span><span id="h2"></span></div>
+    <svg id="bd" viewBox="0 0 300 300" role="img" aria-label="Teen Gotiyan board">
+      <defs>
+        <radialGradient id="gA" cx=".35" cy=".3" r=".75"><stop offset="0" stop-color="#ffd59a"/><stop offset=".45" stop-color="#ff8a1f"/><stop offset="1" stop-color="#b44f00"/></radialGradient>
+        <radialGradient id="gS" cx=".35" cy=".3" r=".75"><stop offset="0" stop-color="#ffffff"/><stop offset=".5" stop-color="#dfe9f2"/><stop offset="1" stop-color="#8ea3b8"/></radialGradient>
+        <radialGradient id="gW" cx=".5" cy=".4" r=".8"><stop offset="0" stop-color="#a87144"/><stop offset="1" stop-color="#8a5a32"/></radialGradient>
+      </defs>
+      <rect x="0" y="0" width="300" height="300" rx="16" fill="url(#gW)"/>
+      <g stroke="#4a2c14" stroke-width="7" stroke-linecap="round" opacity=".9">
+        <path d="M40 40H260V260H40ZM40 150H260M150 40V260M40 40L260 260M260 40L40 260" fill="none"/>
+      </g>
+      <g stroke="#c48a58" stroke-width="2" stroke-linecap="round" opacity=".6" transform="translate(0,-2)">
+        <path d="M40 40H260V260H40ZM40 150H260M150 40V260M40 40L260 260M260 40L40 260" fill="none"/>
+      </g>
+      <g id="pts"></g>
+      <g id="stones"></g>
+    </svg>
+  </div>
+
+  <div class="acts">
+    <button class="pri" id="newBtn">New game</button>
+    <button id="sndBtn" aria-pressed="true">🔊 Sound on</button>
+  </div>
+
+  <section class="chat" id="chat" hidden>
+    <div class="wh"><b>💬 Talk</b><button class="nb sm" id="spkBtn" aria-pressed="true">🔊 Read aloud</button></div>
+    <ul class="msgs" id="msgs"><li class="nh">Say hello to your friend.</li></ul>
+    <div class="quick" id="quick"><button>Salaam! 👋</button><button>Good move!</button><button>Your turn</button><button>😂</button><button>Rematch?</button></div>
+    <form class="nrow" id="chatForm" novalidate>
+      <button type="button" class="mic" id="micBtn" aria-label="Talk: tap, speak, tap again to send" hidden>🎤</button>
+      <input id="chatIn" maxlength="200" placeholder="Type a message" aria-label="Message">
+      <button class="nb pri" type="submit">Send</button>
+    </form>
+    <p class="nh" id="micNote"></p>
+  </section>
+  <div class="invite" id="invite" hidden role="dialog" aria-modal="true" aria-labelledby="invT">
+    <div class="ibox">
+      <p class="ib">🎲</p>
+      <h3 id="invT">Game invite</h3>
+      <p id="invTxt"></p>
+      <div class="acts"><button class="pri" id="accBtn">Accept</button><button id="decBtn">Decline</button></div>
+    </div>
+  </div>
+<style>
+.who{border-top:1px solid var(--line);padding-top:10px}
+.wh{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px}
+.wh span{color:var(--muted);font-size:14px}
+.plist{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px}
+.plist li.p{display:flex;align-items:center;gap:8px;padding:6px 8px;border-radius:12px;background:var(--bg)}
+.plist .av{width:32px;height:32px;border-radius:50%;display:grid;place-items:center;background:var(--apr);color:#3a1a00;font-weight:700;flex:none}
+.plist .pn{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.plist .pn small{display:block;color:var(--muted);font-size:13px;line-height:1.2}
+.on{width:8px;height:8px;border-radius:50%;background:#2fbf5b;display:inline-block;margin-right:4px}
+.chat{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:12px 14px;margin-top:12px}
+.chat[hidden]{display:none}
+.msgs{list-style:none;margin:0 0 8px;padding:0;max-height:220px;overflow-y:auto;display:flex;flex-direction:column;gap:6px}
+.msgs li.m{max-width:85%;padding:6px 12px;border-radius:16px;background:var(--bg);align-self:flex-start;overflow-wrap:anywhere}
+.msgs li.m.me{align-self:flex-end;background:var(--apr);color:#3a1a00}
+.msgs li.m small{display:block;font-size:12px;opacity:.75;line-height:1.2}
+.quick{display:flex;gap:6px;overflow-x:auto;padding-bottom:6px}
+.quick button{flex:none;min-height:36px;border-radius:999px;border:1px solid var(--line);background:var(--bg);color:var(--ink);padding:0 12px;font-size:14px}
+.mic{width:48px;height:48px;border-radius:50%;border:0;background:var(--bg);font-size:22px;flex:none}
+.mic.live{background:#e5484d;animation:pulse 1s infinite}
+#chatIn{min-height:44px;border-radius:12px;border:1px solid var(--line);background:var(--bg);color:var(--ink);padding:0 12px;font:inherit;font-size:16px;flex:1}
+.invite{position:fixed;inset:0;background:rgba(8,20,35,.6);display:grid;place-items:center;padding:20px;z-index:10}
+.invite[hidden]{display:none}
+.ibox{background:var(--card);border-radius:22px;padding:20px;max-width:340px;width:100%;text-align:center}
+.ibox h3{margin:0;font-size:24px}.ib{font-size:40px;margin:0}
+</style>
+<style>
+.panel{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:16px 18px;margin-top:16px}
+.panel h2{margin:0 0 8px;font-size:22px;line-height:1.1}
+.tally{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.tally div{background:light-dark(#f2f7fb,#0f2034);border-radius:12px;padding:8px 10px}
+.tally span{display:block;color:var(--muted);font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tally b{font-size:26px;line-height:1.1}
+.reset{margin-top:10px;background:none;border:0;color:var(--aprInk);font-size:15px;min-height:44px;padding:0}
+.panel ol{margin:0;padding-left:20px}.panel li{margin:4px 0}
+.credit{text-align:center;color:var(--muted);font-size:14px;margin-top:16px}
+</style>
+  <section class="panel">
+    <h2>Score</h2>
+    <div class="tally">
+      <div><span id="t1n">Apricot (you)</span><b id="t1">0</b></div>
+      <div><span>Draws</span><b id="td">0</b></div>
+      <div><span id="t2n">Snow (computer)</span><b id="t2">0</b></div>
+    </div>
+    <button class="reset" id="resetT">Reset score</button>
+  </section>
+  <section class="panel">
+    <h2>How to play</h2>
+    <ol>
+      <li>Each player has 3 stones: Apricot moves first, Snow second.</li>
+      <li>Take turns placing stones on empty points. Apricot may not open in the centre.</li>
+      <li>When all 6 are placed, tap one of your stones, then slide it along a line to the next empty point.</li>
+      <li>Make three in a row on any line (across, down or diagonal) to win.</li>
+      <li>A player who cannot move loses. After 40 moves with no winner it is a draw.</li>
+      <li>Players swap who goes first each new game.</li>
+      <li>While playing online, use the Talk box: type, tap a quick phrase, or tap 🎤 and speak; your friend's phone reads it aloud.</li>
+      <li>Online: see who has the game open under Online now and tap Invite; when they accept you are both in the game. Or one player taps Create game and sends the 4-letter code; the friend taps Join game with that code. Both must be signed in to Claude with access to this page.</li>
+    </ol>
+  </section>
+  <p class="credit">Teen Gotiyan · Game developer: Basharat Ahmad Hassan</p>
+</div>
+<script>
+{
+const $=id=>document.getElementById(id);
+const ls={get(k,d){try{const v=localStorage.getItem(k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+const XY=[0,1,2,3,4,5,6,7,8].map(i=>[40+(i%3)*110,40+Math.floor(i/3)*110]);
+const LINES=[[0,1,2],[3,4,5],[6,7,8],[0,3,6],[1,4,7],[2,5,8],[0,4,8],[2,4,6]];
+const ADJ=[[1,3,4],[0,2,4],[1,5,4],[0,6,4],[0,1,2,3,5,6,7,8],[2,8,4],[3,7,4],[6,8,4],[5,7,4]];
+const NAME={1:'Apricot',2:'Snow'},FILL={1:'url(#gA)',2:'url(#gS)'},DOT={1:'#ff8a1f',2:'#e3ecf4'};
+
+let mode=ls.get('tgMode','cpu'),diff=ls.get('tgDiff',2),sndOn=ls.get('tgSnd',true);
+let tally=ls.get('tgTally',{});for(const k of ['cpu','two','net'])tally[k]=tally[k]||{a:0,b:0,d:0};
+const tk=()=>mode==='cpu'?'cpu':mode==='net'?'net':'two';
+let G,sel=-1,busy=false,firstNext=1;
+
+/* ---------- sound ---------- */
+let ac=null;
+function audio(){try{if(!ac){const A=window.AudioContext||window.webkitAudioContext;if(!A)return null;ac=new A()}if(ac.state==='suspended')ac.resume();return ac}catch(e){return null}}
+function tone(f,t0,d,type='triangle',v=.25,slide=0){if(!sndOn)return;const a=audio();if(!a)return;const t=a.currentTime+t0,o=a.createOscillator(),g=a.createGain();o.type=type;o.frequency.setValueAtTime(f,t);if(slide)o.frequency.exponentialRampToValueAtTime(f*slide,t+d);g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(v,t+.005);g.gain.exponentialRampToValueAtTime(.0008,t+d);o.connect(g);g.connect(a.destination);o.start(t);o.stop(t+d+.05)}
+const S={
+  place(p){tone(p==1?330:392,0,.12,'sine',.35,.6);tone(p==1?1320:1568,0,.05,'triangle',.08)},
+  slide(){tone(520,0,.18,'sine',.18,1.6)},
+  pick(){tone(880,0,.08,'sine',.15)},
+  bad(){tone(160,0,.18,'square',.08)},
+  win(){[523,659,784,1047,1319].forEach((f,i)=>tone(f,i*.09,.4,'sine',.2))},
+  lose(){[523,440,349,262].forEach((f,i)=>tone(f,i*.15,.4,'sine',.2,.97))},
+  draw(){[440,440].forEach((f,i)=>tone(f,i*.2,.25,'triangle',.15))}
+};
+
+/* ---------- rules ---------- */
+const placed=(b,p)=>b.filter(x=>x===p).length;
+function moves(s){
+  const b=s.b,p=s.turn,out=[];
+  if(s.inHand[p]>0){for(let i=0;i<9;i++)if(!b[i]&&!(s.ply===0&&i===4))out.push([-1,i]);return out}
+  for(let i=0;i<9;i++)if(b[i]===p)for(const j of ADJ[i])if(!b[j])out.push([i,j]);
+  return out;
+}
+function apply(s,[f,t]){
+  const b=s.b.slice(),inHand={...s.inHand};
+  if(f<0){b[t]=s.turn;inHand[s.turn]--}else{b[f]=0;b[t]=s.turn}
+  return {b,inHand,turn:3-s.turn,ply:s.ply+1};
+}
+const line=(b,p)=>LINES.find(l=>l.every(i=>b[i]===p));
+
+/* ---------- computer ---------- */
+function search(s,depth,a,bta,me){
+  const last=3-s.turn;
+  if(line(s.b,last))return last===me?100+depth:-100-depth;
+  const ms=moves(s);
+  if(!ms.length)return s.turn===me?-90-depth:90+depth;
+  if(depth===0||s.ply>=40)return heur(s,me);
+  if(s.turn===me){let v=-1e9;for(const m of ms){v=Math.max(v,search(apply(s,m),depth-1,a,bta,me));a=Math.max(a,v);if(a>=bta)break}return v}
+  let v=1e9;for(const m of ms){v=Math.min(v,search(apply(s,m),depth-1,a,bta,me));bta=Math.min(bta,v);if(a>=bta)break}return v;
+}
+function heur(s,me){
+  let h=0;for(const l of LINES){const m=l.filter(i=>s.b[i]===me).length,o=l.filter(i=>s.b[i]===3-me).length;if(!o&&m===2)h+=3;if(!m&&o===2)h-=3}
+  if(s.b[4]===me)h+=2;else if(s.b[4]===3-me)h-=2;return h;
+}
+function cpuMove(){
+  const ms=moves(G),me=G.turn;
+  if(diff===1&&Math.random()<.45)return ms[Math.floor(Math.random()*ms.length)];
+  const depth=diff===1?1:diff===2?3:8;
+  let best=-1e9,pick=[];
+  for(const m of ms){const v=search(apply(G,m),depth-1,-1e9,1e9,me);if(v>best){best=v;pick=[m]}else if(v===best)pick.push(m)}
+  return pick[Math.floor(Math.random()*pick.length)];
+}
+
+/* ---------- drawing ---------- */
+function stoneSVG(p,i,cls=''){
+  const [x,y]=XY[i];
+  return '<g class="stone '+cls+'" data-i="'+i+'" style="transform:translate('+x+'px,'+y+'px)"><ellipse cx="3" cy="7" rx="25" ry="20" fill="rgba(0,0,0,.35)"/><circle class="body" r="24" fill="'+FILL[p]+'" stroke="'+(p===1?'#8a3c00':'#6f8296')+'" stroke-width="2"/><ellipse cx="-8" cy="-10" rx="8" ry="5" fill="rgba(255,255,255,.65)" transform="rotate(-30 -8 -10)"/></g>';
+}
+let stoneEls={};
+function render(winL){
+  const tg=sel>=0?ADJ[sel].filter(j=>!G.b[j]):[];
+  $('pts').innerHTML=XY.map(([x,y],i)=>'<g class="pt" data-i="'+i+'"><circle cx="'+x+'" cy="'+y+'" r="30" fill="transparent"/><circle cx="'+x+'" cy="'+y+'" r="9" fill="#4a2c14"/>'+(tg.includes(i)?'<circle class="tgt" cx="'+x+'" cy="'+y+'" r="20" fill="none" stroke="#fff7c2" stroke-width="4" stroke-dasharray="6 5"/>':'')+'</g>').join('');
+  const wrap=$('stones');
+  wrap.innerHTML=G.b.map((p,i)=>p?stoneSVG(p,i,(i===sel?'sel ':'')+(winL&&winL.includes(i)?'win':'')):'').join('');
+  for(const p of [1,2]){const n=G.inHand[p];$('h'+p).innerHTML='<span class="mini" style="background:'+DOT[p]+'"></span>'+NAME[p]+(mode==='cpu'?(p===G.human?' (you)':' (computer)'):mode==='net'&&G.human?(p===G.human?' (you)':' ('+(oppName()||'friend')+')'):'')+': '+(n?n+' to place':'all placed')}
+}
+function animateMove(f,t,p,done){
+  const g=$('stones').querySelector('[data-i="'+f+'"]');
+  if(!g){done();return}
+  const [x,y]=XY[t];g.style.transform='translate('+x+'px,'+y+'px)';setTimeout(done,290);
+}
+function status(txt,sub,p){
+  $('sTxt').innerHTML='';$('sTxt').append(txt);if(sub){const s=document.createElement('small');s.textContent=sub;$('sTxt').append(s)}
+  $('sDot').style.background=p?DOT[p]:'transparent';$('sDot').style.boxShadow=p?'inset 0 -3px 0 rgba(0,0,0,.2)':'none';
+}
+function prompt(){
+  const p=G.turn;
+  if(mode==='net'){
+    if(!room){status('Create or join a game','Use the Online box above.',0);return}
+    if(!room.p2){status('Waiting for your friend…','Send them the code '+code+'.',G.human);return}
+  }
+  const ai=mode==='cpu'||mode==='net';
+  const who=ai?(p===G.human?'Your turn':(mode==='cpu'?'Computer is thinking…':(oppName()||'Friend')+' is thinking…')):NAME[p]+"'s turn";
+  const what=G.inHand[p]?'Tap an empty point to place a stone'+(G.ply===0?' (not the centre)':''):(sel>=0?'Tap a glowing point to slide there':'Tap one of your stones to move it');
+  status(who,ai&&p!==G.human?'':what,p);
+}
+
+/* ---------- flow ---------- */
+function newGame(){
+  if(mode==='net'){rematch();return}
+  const first=firstNext;firstNext=3-firstNext;
+  G={b:Array(9).fill(0),inHand:{1:3,2:3},turn:1,ply:0,over:false,human:mode==='cpu'?(first===1?1:2):0};
+  sel=-1;busy=false;render();prompt();
+  if(mode==='cpu'&&G.turn!==G.human)cpuTurn();
+}
+function play(m){
+  const p=G.turn,from=m[0];
+  const next=apply(G,m);
+  const fin=()=>{
+    Object.assign(G,next,{human:G.human,over:false});sel=-1;
+    const w=line(G.b,p);
+    const blocked=!w&&!moves(G).length,draw=!w&&!blocked&&G.ply>=40;
+    if(mode==='net')pushNet(m,p,w||blocked?p:0,w||blocked||draw?1:0,blocked?'blocked':'');
+    if(w)return finish(p,w);
+    if(blocked)return finish(p,null,'blocked');
+    if(draw)return finish(0);
+    render();prompt();
+    if(mode==='cpu'&&G.turn!==G.human)cpuTurn();
+  };
+  if(from<0){S.place(p);fin()}else{S.slide();sel=-1;busy=true;animateMove(from,m[1],p,()=>{busy=false;fin()})}
+}
+function finish(p,w,why){
+  G.over=true;render(w);
+  if(mode==='net'){if(G.counted)return showTally();G.counted=true}
+  const t=tally[tk()];
+  if(!p){t.d++;S.draw();status('Draw','40 moves with no winner. Tap New game to play again.',0)}
+  else{
+    const vs=mode!=='two';
+    const humanWon=!vs||p===G.human;
+    if(vs){p===G.human?t.a++:t.b++}else{p===1?t.a++:t.b++}
+    humanWon?S.win():S.lose();
+    const head=vs?(p===G.human?'You win!':(mode==='cpu'?'Computer':(oppName()||'Your friend'))+' wins'):NAME[p]+' wins!';
+    status(head,(why?NAME[3-p]+' has no moves left. ':'Three in a row. ')+(mode==='net'?'Tap New game for a rematch.':'Tap New game to play again.'),p);
+  }
+  ls.set('tgTally',tally);showTally();
+}
+function cpuTurn(){
+  busy=true;
+  setTimeout(()=>{busy=false;if(G.over)return;const m=cpuMove();if(m)play(m)},550);
+}
+function tap(i){
+  if(G.over||busy)return;
+  if(mode==='cpu'&&G.turn!==G.human)return;
+  if(mode==='net'){if(!room||!room.p2)return;if(G.turn!==G.human){S.bad();return}}
+  audio();
+  const p=G.turn,ms=moves(G);
+  if(G.inHand[p]){
+    if(ms.some(m=>m[1]===i))play([-1,i]);
+    else{S.bad();if(G.ply===0&&i===4)status('Not the centre','The first stone of the game cannot go in the centre.',p)}
+    return;
+  }
+  if(G.b[i]===p){
+    if(!ms.some(m=>m[0]===i)){S.bad();status('That stone is stuck','Pick a stone with an empty point next to it.',p);return}
+    sel=i===sel?-1:i;S.pick();render();prompt();return;
+  }
+  if(sel>=0&&ms.some(m=>m[0]===sel&&m[1]===i)){play([sel,i]);return}
+  S.bad();
+}
+$('bd').addEventListener('click',e=>{
+  const g=e.target.closest('[data-i]');if(!g)return;tap(+g.dataset.i);
+});
+
+
+/* ---------- online play ---------- */
+let db=null,uid=null,code='',room=null,unsub=null,chain=Promise.resolve(),netReady=null;
+const clean=x=>String(x||'').replace(/\s+/g,' ').trim().slice(0,20);
+$('netName').value=ls.get('tgName','');
+const myRole=()=>room&&uid?(room.p1===uid?1:room.p2===uid?2:0):0;
+const colorOf=(role,r)=>((role===1)===(r%2===1))?1:2;
+function oppName(){if(!room)return '';const r=myRole();return clean(r===1?room.n2:room.n1)}
+function nerr(t){$('netErr').textContent=t||''}
+function blankNet(){G={b:Array(9).fill(0),inHand:{1:3,2:3},turn:1,ply:0,over:false,human:0,round:0};sel=-1;render();prompt()}
+function netInit(){
+  blankNet();showLobby(!room);
+  if(netReady)return netReady;
+  netReady=(async()=>{
+    try{
+      if(!window.claude||!window.claude.use)throw 0;
+      const [d,u]=await Promise.all([window.claude.use('db'),window.claude.use('user')]);
+      if(!d||!u)throw 0;const id=await u.id();if(!id)throw 0;db=d;uid=id;
+      const saved=ls.get('tgRoom','');if(saved&&mode==='net'&&!room)join(saved,true);
+    }catch(e){nerr('Online play needs this page open in Claude while signed in.');netReady=null}
+  })();
+  return netReady;
+}
+function showLobby(on){$('netLobby').hidden=!on;$('netRoom').hidden=on}
+const q=fn=>(chain=chain.then(fn).catch(()=>{nerr('Connection problem. Check your internet and try again.')}));
+function fresh(r){return {b:Array(9).fill(0),h1:3,h2:3,turn:1,ply:0,over:0,winner:0,why:'',last:null,by:0,round:r,ts:Date.now()}}
+async function create(){
+  nerr();const n=clean($('netName').value);if(!n){nerr('Enter your name first');$('netName').focus();return}
+  ls.set('tgName',n);await netInit();if(!db)return;
+  const A='ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+  return q(async()=>{
+    for(let k=0;k<6;k++){
+      const c=Array.from({length:4},()=>A[Math.floor(Math.random()*A.length)]).join('');
+      const s=await db.doc('rooms/'+c).get();
+      if(s.exists)continue;
+      await db.doc('rooms/'+c).set({...fresh(1),p1:uid,p2:'',n1:n,n2:''});
+      watch(c);return c;
+    }
+    nerr('Could not make a game code. Try again.');
+  });
+}
+async function join(c,quiet){
+  nerr();c=String(c||'').toUpperCase().replace(/[^A-Z0-9]/g,'');
+  if(c.length!==4){if(!quiet)nerr('Enter the 4-letter code');return}
+  const n=clean($('netName').value);
+  if(!quiet&&!n){nerr('Enter your name first');$('netName').focus();return}
+  if(n)ls.set('tgName',n);await netInit();if(!db)return;
+  return q(async()=>{
+    const ref=db.doc('rooms/'+c),s=await ref.get();
+    if(!s.exists){ls.set('tgRoom','');if(!quiet)nerr('No game with code '+c+'.');return}
+    const r=s.data();
+    if(r.p1===uid||r.p2===uid){watch(c);return}
+    if(r.p2){if(!quiet)nerr('That game already has two players.');return}
+    await ref.update({p2:uid,n2:n||'Friend',ts:Date.now()});watch(c);
+  });
+}
+function watch(c){
+  if(unsub)unsub();code=c;ls.set('tgRoom',c);$('codeOut').textContent=c;showLobby(false);
+  G.round=0;
+  unsub=db.doc('rooms/'+c).onSnapshot(onRoom,()=>nerr('Lost connection to the game.'));
+}
+function onRoom(snap){
+  if(!snap.exists){leave();nerr('That game was closed.');return}
+  const r=snap.data(),prev=room;room=r;
+  const role=myRole();if(!role){leave();return}
+  pushPresence();chatSync();
+  const me=colorOf(role,r.round);
+  $('netInfo').textContent=r.p2?'You are '+NAME[me]+' vs '+(oppName()||'your friend')+'. Round '+r.round+'.':'Send this code to your friend. They choose Online, enter it and tap Join game.';
+  if(prev&&!prev.p2&&r.p2)S.win();
+  const newRound=r.round!==G.round,newer=newRound||r.ply>G.ply;
+  const load=()=>{
+    G={b:r.b.slice(),inHand:{1:r.h1,2:r.h2},turn:r.turn,ply:r.ply,over:!!r.over,human:me,round:r.round,counted:newRound?false:G.counted};sel=-1;
+    if(r.over)finish(r.winner,r.winner?line(G.b,r.winner):null,r.why);else{render();prompt()}
+  };
+  if(!newer){if(!G.over){render();prompt()}return}
+  if(!newRound&&r.last&&r.by&&r.by!==me){
+    if(r.last[0]>=0){S.slide();busy=true;animateMove(r.last[0],r.last[1],r.by,()=>{busy=false;load()});return}
+    S.place(r.by);
+  }
+  load();
+}
+function pushNet(m,by,winner,over,why){
+  const c=code,st={b:G.b.slice(),h1:G.inHand[1],h2:G.inHand[2],turn:G.turn,ply:G.ply,over,winner,why,last:m,by,ts:Date.now()};
+  q(()=>db.doc('rooms/'+c).update(st));
+}
+function rematch(){
+  if(!room||!db)return;
+  if(!G.over&&room.p2&&G.ply>0){status('Finish this game first','A rematch starts when the game ends.',G.human);return}
+  const c=code,r=room.round+1;q(()=>db.doc('rooms/'+c).update(fresh(r)));
+}
+function leave(){if(unsub)unsub();unsub=null;room=null;code='';chatLeave();ls.set('tgRoom','');if(mode==='net'){showLobby(true);blankNet()}}
+$('createBtn').onclick=()=>{audio();create()};
+$('joinBtn').onclick=()=>{audio();join($('codeIn').value)};
+$('codeIn').addEventListener('input',()=>nerr());$('netName').addEventListener('input',()=>nerr());
+$('leaveBtn').onclick=()=>leave();
+$('copyBtn').onclick=async()=>{try{await navigator.clipboard.writeText(code);$('copyBtn').textContent='Copied'}catch(e){$('copyBtn').textContent=code}setTimeout(()=>$('copyBtn').textContent='Copy',1500)};
+
+
+/* ---------- who is online, invites, talk ---------- */
+let lobby=null,myPeer='',chatR=null,chatCode='',tts=null,dict=null,spk=ls.get('tgSpk',true),inv=null,invTimer=0,peersNow=[];
+const myName=()=>clean($('netName').value)||ls.get('tgName','')||'Player';
+function pushPresence(){
+  if(!lobby)return;
+  const stt=room?(room.p2?'playing':'waiting'):'free';
+  lobby.presence({name:myName(),st:stt}).catch(()=>{});
+}
+function renderPeers(){
+  const others=peersNow.filter(p=>!p.isMe&&p.kind==='viewer');
+  $('onCount').textContent=others.length?others.length+' online':'';
+  if(!lobby){$('peerList').innerHTML='<li class="nh">The online list works when this page is open in Claude.</li>';return}
+  $('peerList').innerHTML=others.length?others.map(p=>{
+    const nm=clean(p.presence&&p.presence.name)||'Player',st=p.presence&&p.presence.st;
+    const lab=st==='playing'?'Playing a game':st==='waiting'?'Waiting for a friend':'Ready to play';
+    return '<li class="p"><span class="av">'+esc(nm[0].toUpperCase())+'</span><span class="pn">'+esc(nm)+'<small><span class="on"></span>'+lab+(p.guest?' · guest':'')+'</small></span>'+
+      (st==='playing'?'':'<button class="nb sm" data-peer="'+esc(p.peer)+'">Invite</button>')+'</li>'}).join('')
+    :'<li class="nh">Nobody else has the game open right now. Share the page with friends so they can join.</li>';
+}
+$('peerList').addEventListener('click',e=>{const b=e.target.closest('[data-peer]');if(b)invite(b.dataset.peer)});
+async function invite(peer){
+  audio();nerr();
+  const n=clean($('netName').value);if(!n){nerr('Enter your name first');$('netName').focus();return}
+  const p=peersNow.find(x=>x.peer===peer),nm=clean(p&&p.presence&&p.presence.name)||'Player';
+  if(!code){const c=await create();if(!c)return}
+  if(room&&room.p2){$('invMsg').textContent='You are already in a game. Leave it first.';return}
+  lobby.emit('invite',{to:peer,code,name:n}).catch(()=>{});
+  $('invMsg').textContent='Invite sent to '+nm+'. Waiting for an answer…';
+  clearTimeout(invTimer);invTimer=setTimeout(()=>{if(room&&!room.p2)$('invMsg').textContent=nm+' did not answer. Try again or invite someone else.'},45000);
+}
+function onInvite(m){
+  const d=m.data||{};if(m.isMe||d.to!==myPeer)return;
+  const c=String(d.code||'').toUpperCase().replace(/[^A-Z0-9]/g,'').slice(0,4);if(c.length!==4)return;
+  if(room&&room.p2){lobby.emit('reply',{to:m.peer,ok:false,why:'busy'}).catch(()=>{});return}
+  inv={peer:m.peer,code:c,name:clean(d.name)||'A player'};
+  $('invTxt').textContent=inv.name+' wants to play Teen Gotiyan with you.';$('invite').hidden=false;$('accBtn').focus();
+  [784,988,1175].forEach((f,i)=>tone(f,i*.12,.3,'sine',.2));
+}
+function onReply(m){
+  const d=m.data||{};if(m.isMe||d.to!==myPeer)return;
+  const p=peersNow.find(x=>x.peer===m.peer),nm=clean(p&&p.presence&&p.presence.name)||'Your friend';
+  clearTimeout(invTimer);
+  $('invMsg').textContent=d.ok?nm+' accepted! The game is starting.':nm+(d.why==='busy'?' is busy in another game.':' said no this time.');
+  if(!d.ok)S.bad();
+}
+$('accBtn').onclick=async()=>{
+  audio();const i=inv;inv=null;$('invite').hidden=true;if(!i)return;
+  if(!clean($('netName').value))$('netName').value=myName();
+  if(mode!=='net'){mode='net';ls.set('tgMode',mode);syncUI();blankNet()}
+  if(room)leave();
+  await join(i.code);
+  lobby.emit('reply',{to:i.peer,ok:true}).catch(()=>{});
+};
+$('decBtn').onclick=()=>{const i=inv;inv=null;$('invite').hidden=true;if(i)lobby.emit('reply',{to:i.peer,ok:false}).catch(()=>{})};
+
+/* talk: text, quick phrases, speak-to-send, read aloud */
+function addMsg(txt,from,me){
+  const ul=$('msgs');if(ul.querySelector('.nh'))ul.innerHTML='';
+  const li=document.createElement('li');li.className='m'+(me?' me':'');
+  const sm=document.createElement('small');sm.textContent=me?'You':from;li.append(sm,document.createTextNode(txt));
+  ul.append(li);while(ul.children.length>60)ul.firstChild.remove();ul.scrollTop=ul.scrollHeight;
+}
+async function chatSync(){
+  const want=mode==='net'&&room&&room.p2?code:'';
+  $('chat').hidden=!want;
+  if(want===chatCode)return;
+  chatLeave();if(!want||!lobby)return;
+  chatCode=want;
+  try{
+    const r=await lobby.join('tg-'+want.toLowerCase());
+    if(chatCode!==want){r.leave();return}
+    chatR=r;
+    r.on('chat',m=>{
+      const d=m.data||{},t=String(d.t||'').slice(0,200).trim();if(!t)return;
+      if(m.isMe&&m.sameTab){addMsg(t,'',true);return}
+      const nm=clean(d.n)||oppName()||'Friend';addMsg(t,nm,false);tone(1175,0,.12,'sine',.15);
+      if(spk&&tts)tts.speak(nm+' says: '+t).catch(()=>{});
+    });
+  }catch(e){$('micNote').textContent='Talk is not available right now.'}
+}
+function chatLeave(){if(chatR){chatR.leave().catch(()=>{});chatR=null}chatCode='';$('msgs').innerHTML='<li class="nh">Say hello to your friend.</li>'}
+function send(t){
+  t=String(t||'').trim().slice(0,200);if(!t)return;
+  if(!chatR){$('micNote').textContent='Not connected to your friend yet.';return}
+  chatR.emit('chat',{t,n:myName()}).catch(()=>{$('micNote').textContent='Message not sent. Try again.'});
+}
+$('chatForm').addEventListener('submit',e=>{e.preventDefault();audio();send($('chatIn').value);$('chatIn').value=''});
+$('quick').addEventListener('click',e=>{if(e.target.tagName==='BUTTON')send(e.target.textContent)});
+function syncSpk(){$('spkBtn').setAttribute('aria-pressed',spk);$('spkBtn').textContent=spk?'🔊 Read aloud':'🔈 Read aloud off'}
+$('spkBtn').onclick=()=>{spk=!spk;ls.set('tgSpk',spk);syncSpk();if(!spk&&tts)tts.stop()};
+syncSpk();
+let heard='';
+$('micBtn').onclick=()=>{
+  if(!dict)return;
+  if($('micBtn').classList.contains('live')){dict.stop().catch(()=>{});return}
+  heard='';
+  dict.start().catch(e=>{const c=e&&e.code;$('micNote').textContent=c==='not_granted'?'Microphone not allowed. You can still type.':'Could not start listening. Try again.';if(c==='not_granted')$('micBtn').hidden=true});
+};
+(async()=>{
+  if(!window.claude||!window.claude.use){renderPeers();return}
+  try{
+    const [r,t,d]=await Promise.all([window.claude.use('room'),window.claude.use('tts'),window.claude.use('dictation')]);
+    tts=t;dict=d;
+    if(!tts)$('spkBtn').hidden=true;
+    if(dict){
+      $('micBtn').hidden=false;$('micNote').textContent='Tap 🎤, speak, then tap again: your words are sent and read aloud on your friend\'s phone.';
+      dict.onPartial(({text})=>{$('chatIn').value=(heard+' '+text).trim()});
+      dict.onFinal(({text})=>{heard=(heard+' '+text).trim();$('chatIn').value=heard});
+      dict.onState(({state})=>{
+        $('micBtn').classList.toggle('live',state==='listening');
+        if(state!=='listening'&&heard){send(heard);heard='';$('chatIn').value=''}
+      });
+    }
+    lobby=r;
+    if(!lobby){renderPeers();return}
+    lobby.onPeers(ch=>{peersNow=ch.peers;const me=ch.peers.find(p=>p.sameTab);if(me)myPeer=me.peer;renderPeers()},()=>{lobby=null;renderPeers()});
+    lobby.on('invite',onInvite);lobby.on('reply',onReply);
+    pushPresence();chatSync();
+  }catch(e){renderPeers()}
+})();
+$('netName').addEventListener('change',()=>{const n=clean($('netName').value);if(n)ls.set('tgName',n);pushPresence()});
+
+/* ---------- settings ---------- */
+function showTally(){
+  const t=tally[tk()];
+  $('t1').textContent=t.a;$('t2').textContent=t.b;$('td').textContent=t.d;
+  $('t1n').textContent=mode==='two'?'Apricot':'You';$('t2n').textContent=mode==='cpu'?'Computer':mode==='net'?'Friends':'Snow';
+}
+function syncUI(){
+  $('mCpu').setAttribute('aria-pressed',mode==='cpu');$('m2p').setAttribute('aria-pressed',mode==='two');$('mNet').setAttribute('aria-pressed',mode==='net');
+  $('net').hidden=mode!=='net';if(typeof chatSync==='function')chatSync();
+  $('diffs').style.display=mode==='cpu'?'flex':'none';
+  for(const b of $('diffs').children)b.setAttribute('aria-pressed',+b.dataset.d===diff);
+  $('sndBtn').setAttribute('aria-pressed',sndOn);$('sndBtn').textContent=sndOn?'🔊 Sound on':'🔈 Sound off';
+  showTally();
+}
+$('mNet').onclick=()=>{if(mode==='net')return;mode='net';ls.set('tgMode',mode);syncUI();netInit()};
+$('mCpu').onclick=()=>{leave();mode='cpu';ls.set('tgMode',mode);firstNext=1;syncUI();newGame()};
+$('m2p').onclick=()=>{leave();mode='two';ls.set('tgMode',mode);firstNext=1;syncUI();newGame()};
+for(const b of $('diffs').children)b.onclick=()=>{diff=+b.dataset.d;ls.set('tgDiff',diff);syncUI();newGame()};
+$('newBtn').onclick=()=>{audio();newGame()};
+$('sndBtn').onclick=()=>{sndOn=!sndOn;ls.set('tgSnd',sndOn);syncUI();if(sndOn)S.pick()};
+$('resetT').onclick=()=>{tally[tk()]={a:0,b:0,d:0};ls.set('tgTally',tally);showTally()};
+syncUI();
+if(mode==='net'){blankNet();netInit()}else newGame();
+}
+</script>
+</body>
+</html>
