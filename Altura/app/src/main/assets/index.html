@@ -1,0 +1,540 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Altura</title>
+<style>
+/* VOICE: precise, calm, alpine instrument
+   IDEA: a mountaineer's altimeter face at night, glacier light on dark sky
+   PICTURE: big altitude dial over a layered mountain range
+   COLOUR and TYPE: night navy, glacier cyan, sun amber; system sans, tabular numbers
+   LAYOUT: header, three tabs (Altitude, Weather, Tools), cards */
+:root{--bg:#0a1226;--bg2:#10204a;--card:rgba(255,255,255,.055);--line:rgba(255,255,255,.1);--ink:#eef4ff;--mut:#9fb0cf;--ice:#6fe3ff;--sun:#ffb547;--good:#5be49b;--warn:#ffcf5c;--bad:#ff7a7a}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+body{min-height:100vh;background:radial-gradient(120% 60% at 70% -10%,#1d3b7a 0%,transparent 60%),linear-gradient(#0a1226,#0a1226)}
+.num{font-variant-numeric:tabular-nums}
+button{font:inherit;color:inherit;cursor:pointer}
+button:focus-visible,input:focus-visible{outline:2px solid var(--ice);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+.top{position:sticky;top:0;z-index:5;background:rgba(10,18,38,.88);backdrop-filter:blur(10px);padding:calc(env(safe-area-inset-top) + 10px) 16px 8px;border-bottom:1px solid var(--line)}
+.brand{display:flex;align-items:center;gap:10px}
+.brand h1{margin:0;font-size:22px;letter-spacing:.02em}
+.brand h1 b{color:var(--ice)}
+.place{color:var(--mut);font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pills{display:flex;gap:6px;margin-left:auto;flex:none}
+.pill{font-size:12px;border-radius:999px;padding:3px 9px;border:1px solid var(--line);white-space:nowrap;display:flex;align-items:center;gap:5px}
+.dot{width:7px;height:7px;border-radius:50%;background:var(--mut)}
+.on .dot{background:var(--good)}.off .dot{background:var(--bad)}.mid .dot{background:var(--warn)}
+.tabs{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;margin-top:10px;background:rgba(255,255,255,.05);padding:4px;border-radius:14px}
+.tabs button{border:0;background:none;border-radius:10px;min-height:40px;font-weight:600;font-size:15px;color:var(--mut)}
+.tabs button[aria-selected=true]{background:var(--ice);color:#06233a}
+main{padding:14px 14px calc(30px + env(safe-area-inset-bottom));max-width:620px;margin:0 auto}
+.view[hidden]{display:none}
+.card{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:14px 16px;margin-bottom:12px}
+.card h2{margin:0 0 8px;font-size:15px;font-weight:600;color:var(--mut);display:flex;justify-content:space-between;align-items:center;gap:8px}
+.banner{border-radius:16px;padding:12px 14px;margin-bottom:12px;background:rgba(255,207,92,.12);border:1px solid rgba(255,207,92,.35);display:flex;gap:10px;align-items:center}
+.banner p{margin:0;flex:1;font-size:14px}
+.banner[hidden]{display:none}
+.btn{border:0;border-radius:12px;min-height:42px;padding:0 16px;background:var(--ice);color:#06233a;font-weight:700}
+.btn.ghost{background:rgba(255,255,255,.08);color:var(--ink);border:1px solid var(--line)}
+</style>
+<header class="top">
+  <div class="brand">
+    <svg width="30" height="30" viewBox="0 0 30 30" aria-hidden="true"><path d="M1 25 11 11l5 6 4-4 9 12Z" fill="#3b5a8c"/><path d="M11 11l3 4-2-1-2 2-1-2Z" fill="#6fe3ff"/><circle cx="22" cy="7" r="3.2" fill="#ffb547"/></svg>
+    <div><h1>Alt<b>ura</b></h1><div class="place" id="place">Finding your location…</div></div>
+    <div class="pills"><span class="pill mid" id="pNet"><span class="dot"></span><span>Net</span></span><span class="pill mid" id="pGps"><span class="dot"></span><span>GPS</span></span></div>
+  </div>
+  <div class="tabs" role="tablist">
+    <button role="tab" aria-selected="true" data-v="alt">Altitude</button>
+    <button role="tab" aria-selected="false" data-v="wx">Weather</button>
+    <button role="tab" aria-selected="false" data-v="tools">Tools</button>
+  </div>
+</header>
+
+<main>
+<div class="banner" id="permBan" hidden><p id="permTxt">Altura needs your location to measure altitude.</p><button class="btn" id="permBtn">Allow</button></div>
+
+<!-- ================= ALTITUDE ================= -->
+<style>
+.hero{position:relative;overflow:hidden;padding:18px 16px 0;border-radius:24px;background:linear-gradient(180deg,#132b5c 0%,#0e1d40 100%);border:1px solid var(--line);margin-bottom:12px}
+.hero .lab{color:var(--mut);font-size:14px;display:flex;justify-content:space-between;gap:8px}
+.big{display:flex;align-items:baseline;gap:8px;margin:6px 0 2px}
+.big b{font-size:clamp(64px,22vw,104px);line-height:.95;font-weight:700;letter-spacing:-.02em}
+.big span{font-size:24px;color:var(--ice);font-weight:600}
+.unitbtn{border:1px solid var(--line);background:rgba(255,255,255,.06);border-radius:999px;padding:2px 10px;font-size:13px}
+.acc{font-size:15px;color:var(--mut)}.acc b{color:var(--ink);font-weight:600}
+.vs{margin-top:6px;font-size:15px;color:var(--mut)}.vs b{color:var(--ink);font-size:17px}.vs.upv b,.vs.upv #vsArrow{color:var(--good)}.vs.dnv b,.vs.dnv #vsArrow{color:var(--sun)}
+.srcTag{display:inline-flex;align-items:center;gap:6px;margin-top:8px;font-size:13px;border-radius:999px;padding:4px 10px;background:rgba(111,227,255,.12);color:var(--ice)}
+.range{display:block;width:calc(100% + 32px);margin:10px -16px 0;height:auto}
+.scale{position:relative;height:46px;margin:10px 0 14px}
+.scale .bar{position:absolute;left:0;right:0;top:20px;height:6px;border-radius:3px;background:linear-gradient(90deg,#2b6a8f,#6fe3ff,#e8f6ff)}
+.scale .mk{position:absolute;top:0;transform:translateX(-50%);font-size:11px;color:var(--mut);white-space:nowrap}
+.scale .mk::after{content:"";display:block;width:1px;height:10px;background:var(--mut);margin:2px auto 0}
+.scale .me{position:absolute;top:14px;width:18px;height:18px;border-radius:50%;background:var(--sun);border:3px solid #0e1d40;transform:translateX(-50%);transition:left .6s}
+.srcs{display:flex;flex-direction:column;gap:2px}
+.src{display:grid;grid-template-columns:28px minmax(0,1fr) auto;gap:10px;align-items:center;padding:9px 0;border-top:1px solid var(--line)}
+.src:first-child{border-top:0}
+.src .ic{width:28px;height:28px;border-radius:9px;display:grid;place-items:center;background:rgba(255,255,255,.07)}
+.src .nm{font-weight:600;font-size:15px}.src small{display:block;color:var(--mut);font-size:12.5px;line-height:1.3}
+.src .v{font-size:18px;font-weight:700;text-align:right;white-space:nowrap}.src .v small{text-align:right}
+.src.best .v{color:var(--ice)}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-bottom:12px}
+.tile{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:12px 14px}
+.tile .k{color:var(--mut);font-size:13px}
+.tile .val{font-size:24px;font-weight:700;line-height:1.2;white-space:nowrap}
+.tile .val small{font-size:14px;color:var(--mut);font-weight:500}
+.tile .sub{font-size:12.5px;color:var(--mut);line-height:1.3}
+.up{color:var(--good)}.down{color:var(--bad)}
+</style>
+<section class="view" id="v-alt">
+  <div class="hero">
+    <div class="lab"><span>Altitude above sea level</span><button class="unitbtn" id="unitBtn">m / ft</button></div>
+    <div class="big num"><b id="altBig">––</b><span id="altUnit">m</span></div>
+    <div class="acc" id="altAcc">Waiting for GPS or barometer…</div>
+    <div class="vs" id="vs"><span id="vsArrow">●</span> <b id="vsVal" class="num">0</b> <span id="vsU">m/min</span> <span id="vsTxt">steady</span></div>
+    <div class="srcTag" id="altSrc">Starting sensors</div>
+    <div class="scale" id="scale">
+      <div class="bar"></div>
+      <span class="mk" style="left:0%">Sea</span>
+      <span class="mk" style="left:16.9%">1,500</span>
+      <span class="mk" style="left:45.1%">4,000</span>
+      <span class="mk" style="left:86.9%">Tirich Mir</span>
+      <span class="me" id="scaleMe" style="left:0%"></span>
+    </div>
+    <svg class="range" viewBox="0 0 400 90" preserveAspectRatio="none" aria-hidden="true">
+      <path d="M0 90V58l40-22 30 14 46-34 34 26 30-12 50 30 36-20 44 18 40-30 50 34V90Z" fill="#1c3a72"/>
+      <path d="M116 16l10 8-6-1-6 5-4-4Zm184 26l9 7-6-1-4 3-3-3Z" fill="#cfefff" opacity=".9"/>
+      <path d="M0 90V70l60-16 40 10 70-22 50 20 60-14 60 18 60-12V90Z" fill="#132a55"/>
+    </svg>
+  </div>
+
+  <div class="card">
+    <h2><span>Measurement sources</span><span id="calibTag"></span></h2>
+    <div class="srcs" id="srcs"></div>
+  </div>
+
+  <div class="grid">
+    <div class="tile"><div class="k">Air pressure here</div><div class="val num" id="tP">–</div><div class="sub" id="tP2">Barometer</div></div>
+    <div class="tile"><div class="k">Pressure trend (3 h)</div><div class="val num" id="tTr">–</div><div class="sub" id="tTr2">Collecting readings…</div></div>
+    <div class="tile"><div class="k">Water boils at</div><div class="val num" id="tB">–</div><div class="sub">Cooking time is longer up high</div></div>
+    <div class="tile"><div class="k">Oxygen available</div><div class="val num" id="tO">–</div><div class="sub" id="tO2">Compared with sea level</div></div>
+  </div>
+</section>
+
+<!-- ================= WEATHER ================= -->
+<style>
+.now{display:flex;align-items:center;gap:14px}
+.now svg{flex:none}
+.now .tmp{font-size:64px;font-weight:700;line-height:1}
+.now .tmp small{font-size:26px;color:var(--mut)}
+.now .desc{font-size:18px;font-weight:600}
+.now .feels{color:var(--mut);font-size:14px}
+.stale{font-size:13px;color:var(--warn);margin-top:6px}
+.hours{display:flex;gap:8px;overflow-x:auto;scroll-snap-type:x mandatory;padding-bottom:4px}
+.hr{flex:none;scroll-snap-align:start;width:64px;text-align:center;background:rgba(255,255,255,.05);border-radius:14px;padding:8px 4px}
+.hr .t{font-size:12px;color:var(--mut)}.hr .d{font-weight:700}.hr .r{font-size:11.5px;color:var(--ice)}
+.days{display:flex;flex-direction:column}
+.day{display:grid;grid-template-columns:56px 30px 40px minmax(0,1fr) 40px;gap:8px;align-items:center;padding:8px 0;border-top:1px solid var(--line);font-size:15px}
+.day:first-child{border-top:0}
+.day .r{font-size:12px;color:var(--ice);text-align:right}
+.tbar{position:relative;height:6px;border-radius:3px;background:rgba(255,255,255,.08)}
+.tbar i{position:absolute;top:0;bottom:0;border-radius:3px;background:linear-gradient(90deg,#6fe3ff,#ffb547)}
+.empty{color:var(--mut);font-size:15px;padding:6px 0}
+</style>
+<section class="view" id="v-wx" hidden>
+  <div class="card">
+    <h2><span>Now</span><span id="wxTime"></span></h2>
+    <div id="wxNow"><p class="empty">Connect to the internet to load the weather. The altimeter works without it.</p></div>
+  </div>
+  <div class="grid" id="wxGrid"></div>
+  <div class="card"><h2><span>Next 24 hours</span></h2><div class="hours" id="wxHours"><p class="empty">–</p></div></div>
+  <div class="card"><h2><span>7-day forecast</span></h2><div class="days" id="wxDays"><p class="empty">–</p></div></div>
+  <div class="card"><h2><span>Offline weather sense</span></h2><p class="empty" id="offWx" style="margin:0">Uses your barometer's pressure trend, so it works with no internet.</p></div>
+</section>
+
+<!-- ================= TOOLS ================= -->
+<style>
+.compass{display:flex;align-items:center;gap:16px}
+.compass svg{flex:none}
+.hd{font-size:40px;font-weight:700;line-height:1}.hd small{font-size:18px;color:var(--mut)}
+.kv{display:grid;grid-template-columns:auto minmax(0,1fr);gap:6px 14px;font-size:15px}
+.kv dt{color:var(--mut)}.kv dd{margin:0;text-align:right;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.row input{flex:1 1 140px;min-height:44px;border-radius:12px;border:1px solid var(--line);background:rgba(255,255,255,.06);color:var(--ink);padding:0 12px;font:inherit;font-size:16px}
+.note{font-size:13px;color:var(--mut);margin:8px 0 0}
+.about{text-align:center}
+.about .logo{margin:4px auto 6px}
+.about h3{margin:0;font-size:22px}
+.about .dev{font-size:17px;margin:6px 0 2px}.about .dev b{color:var(--ice)}
+.about p{color:var(--mut);font-size:14px;margin:6px 0}
+</style>
+<section class="view" id="v-tools" hidden>
+  <div class="card">
+    <h2><span>Compass</span><span id="cmpNote"></span></h2>
+    <div class="compass">
+      <svg width="120" height="120" viewBox="0 0 120 120" aria-hidden="true">
+        <circle cx="60" cy="60" r="56" fill="rgba(255,255,255,.04)" stroke="rgba(255,255,255,.15)"/>
+        <g id="dial" style="transform-origin:60px 60px;transition:transform .25s">
+          <g fill="#9fb0cf" font-size="12" font-weight="700" text-anchor="middle"><text x="60" y="18" fill="#ff7a7a">N</text><text x="106" y="64">E</text><text x="60" y="110">S</text><text x="14" y="64">W</text></g>
+          <g stroke="rgba(255,255,255,.25)"><path d="M60 22v6M60 92v6M22 60h6M92 60h6"/></g>
+        </g>
+        <path d="M60 30l7 30h-14Z" fill="#ff7a7a"/><path d="M60 90l7-30h-14Z" fill="#cfd9ee"/><circle cx="60" cy="60" r="4" fill="#0a1226" stroke="#fff"/>
+      </svg>
+      <div><div class="hd num" id="hdg">–</div><div class="feels" id="hdg2">Hold the phone flat</div></div>
+    </div>
+  </div>
+  <div class="card">
+    <h2><span>Position</span></h2>
+    <dl class="kv" id="pos"><dt>Latitude</dt><dd>–</dd><dt>Longitude</dt><dd>–</dd></dl>
+  </div>
+  <div class="card">
+    <h2><span>Sun today (works offline)</span></h2>
+    <dl class="kv" id="sun"><dt>Sunrise</dt><dd>–</dd></dl>
+  </div>
+  <div class="card">
+    <h2><span>Calibrate barometer</span></h2>
+    <p class="note" style="margin:0 0 8px">At a place with a known height (a signboard, a peak, an airport), enter it here for the most accurate reading. Altura also calibrates by itself from GPS and, when online, from weather data.</p>
+    <form class="row" id="calForm" novalidate>
+      <input id="calIn" inputmode="decimal" placeholder="Known altitude" aria-label="Known altitude">
+      <button class="btn" type="submit">Calibrate</button>
+    </form>
+    <p class="note" id="calMsg"></p>
+    <div class="row" style="margin-top:8px"><button class="btn ghost" id="calReset">Reset calibration</button></div>
+  </div>
+  <div class="card about">
+    <h2><span>About app</span></h2>
+    <svg class="logo" width="64" height="64" viewBox="0 0 30 30" aria-hidden="true"><rect width="30" height="30" rx="7" fill="#0e1c3d"/><path d="M1 25 11 11l5 6 4-4 9 12Z" fill="#3b5a8c"/><path d="M11 11l3 4-2-1-2 2-1-2Z" fill="#6fe3ff"/><circle cx="22" cy="7" r="3.2" fill="#ffb547"/></svg>
+    <h3>Altura</h3>
+    <p>Altitude and Weather · Version 1.0</p>
+    <p class="dev">Developed by <b>Basharat Ahmad Hassan</b></p>
+    <p>A professional altimeter that works anywhere on Earth, with or without internet. It combines the GPS chip, the barometer and a terrain map, and shows live weather when you are online.</p>
+    <p id="dev"></p>
+    <p style="font-size:12.5px">Weather, elevation and air quality data: Open-Meteo (open-meteo.com), Copernicus DEM. Place names: your phone's map service.</p>
+    <p style="font-size:12.5px">© 2026 Basharat Ahmad Hassan. All rights reserved.</p>
+  </div>
+</section>
+</main>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const ls={get(k,d){try{const v=localStorage.getItem(k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+const A=window.Android||null;
+const fmt=(n,d=0)=>n==null||isNaN(n)?'–':Number(n).toLocaleString('en-US',{minimumFractionDigits:d,maximumFractionDigits:d});
+
+const S={unit:ls.get('alUnit','m'),status:{},loc:null,p:null,hdg:null,amb:null,hum:null,sats:-1,satsView:-1,
+  dem:ls.get('alDem',null),qnh:ls.get('alQnh',null),wx:ls.get('alWx',null),aq:ls.get('alAq',null),place:ls.get('alPlace',null),
+  gpsBuf:[],shown:null,lastOnline:{lat:null,lon:null,t:0}};
+
+/* ---------- physics ---------- */
+const baroAlt=(p,p0)=>44330.77*(1-Math.pow(p/p0,0.190263));
+const qnhFrom=(p,h)=>p/Math.pow(1-h/44330.77,5.25588);
+const stdP=h=>1013.25*Math.pow(1-h/44330.77,5.25588);
+const boil=p=>1/(1/373.15-8.314*Math.log(p/1013.25)/40660)-273.15;
+const M=v=>S.unit==='ft'?v*3.28084:v;
+const U=()=>S.unit;
+
+/* ---------- native messages ---------- */
+const pend={};let rid=0;
+function nfetch(url){
+  return new Promise((res,rej)=>{
+    if(!A){fetch(url).then(r=>r.ok?r.json():Promise.reject()).then(res,rej);return}
+    const id='f'+(++rid);const tm=setTimeout(()=>{delete pend[id];rej('timeout')},20000);
+    pend[id]=m=>{clearTimeout(tm);if(!m.ok)return rej('http');try{res(JSON.parse(m.body))}catch(e){rej('parse')}};
+    A.fetch(id,url);
+  });
+}
+function ngeo(lat,lon){
+  return new Promise(res=>{
+    if(!A){res({ok:false});return}
+    const id='g'+(++rid);const tm=setTimeout(()=>{delete pend[id];res({ok:false})},15000);
+    pend[id]=m=>{clearTimeout(tm);res(m)};A.geocode(id,lat,lon);
+  });
+}
+window.onNative=m=>{
+  if(!m)return;
+  if(m.type==='fetch'||m.type==='geo'){const f=pend[m.id];if(f){delete pend[m.id];f(m)}return}
+  if(m.type==='status'){S.status=m;renderStatus();return}
+  if(m.type==='sens'){S.p=m.p;S.hdg=m.hdg;S.amb=m.t;S.hum=m.h;if(m.sats>=0){S.sats=m.sats;S.satsView=m.satsView}tick();return}
+  if(m.type==='loc'){onLoc(m)}
+};
+
+/* ---------- location ---------- */
+function onLoc(m){
+  S.loc=m;if(m.sats>=0){S.sats=m.sats;S.satsView=m.satsView}
+  const vacc=m.vacc!=null?m.vacc:(m.hacc!=null?m.hacc*1.5:null);
+  if(m.provider==='gps'&&m.msl!=null&&vacc!=null&&vacc<=15){
+    S.gpsBuf.push({h:m.msl,v:vacc,t:Date.now(),p:S.p});
+    S.gpsBuf=S.gpsBuf.filter(x=>Date.now()-x.t<90000).slice(-40);
+    autoCalGps();
+  }
+  maybeOnline();tick();
+}
+function autoCalGps(){
+  const buf=S.gpsBuf.filter(x=>x.p!=null);
+  if(buf.length<20)return;
+  const qs=buf.map(x=>qnhFrom(x.p,x.h)).sort((a,b)=>a-b),qv=qs[qs.length>>1];
+  const spread=(qs[Math.floor(qs.length*.85)]-qs[Math.floor(qs.length*.15)])*8.3;
+  if(spread>12)return;
+  const vs=S.gpsBuf.map(x=>x.v).sort((a,b)=>a-b),v=vs[vs.length>>1];
+  const err=Math.max(3,v/Math.sqrt(4));
+  const cur=S.qnh;
+  if(cur&&cur.src==='manual'&&Date.now()-cur.t<6*36e5)return;
+  if(cur&&qErr(cur)<=err&&Date.now()-cur.t<30*6e4)return;
+  setQnh(qv,'gps',err);
+}
+function qErr(q){return q.err+(Date.now()-q.t)/36e5*2}
+function setQnh(v,src,err){
+  if(!(v>850&&v<1100))return;
+  S.qnh={v,src,err,t:Date.now()};ls.set('alQnh',S.qnh);
+}
+
+/* ---------- online data ---------- */
+function online(){return A?!!S.status.online:navigator.onLine}
+function dist(a,b,c,d){const r=Math.PI/180,x=(c-a)*r,y=(d-b)*r*Math.cos(a*r);return Math.sqrt(x*x+y*y)*6371}
+function maybeOnline(force){
+  const l=S.loc;if(!l)return;
+  if(A&&!S.status.online&&!force){A.status();return}
+  const o=S.lastOnline,far=o.lat==null||dist(o.lat,o.lon,l.lat,l.lon)>1,old=Date.now()-o.t>15*6e4;
+  if(!force&&!far&&!old)return;
+  S.lastOnline={lat:l.lat,lon:l.lon,t:Date.now()};
+  loadOnline(l.lat,l.lon);
+}
+async function loadOnline(lat,lon){
+  const la=lat.toFixed(4),lo=lon.toFixed(4);
+  ngeo(lat,lon).then(g=>{
+    if(g&&g.ok){S.place={n:g.place||g.district||'',d:g.district||'',r:g.region||'',c:g.country||''};ls.set('alPlace',S.place);renderPlace()}
+  });
+  nfetch('https://api.open-meteo.com/v1/elevation?latitude='+la+'&longitude='+lo).then(j=>{
+    const e=j&&j.elevation&&j.elevation[0];if(e!=null){S.dem={v:e,lat,lon,t:Date.now()};ls.set('alDem',S.dem);tick()}
+  }).catch(()=>{});
+  nfetch('https://api.open-meteo.com/v1/forecast?latitude='+la+'&longitude='+lo+
+    '&current=temperature_2m,relative_humidity_2m,apparent_temperature,is_day,precipitation,weather_code,cloud_cover,pressure_msl,surface_pressure,wind_speed_10m,wind_direction_10m,wind_gusts_10m,visibility,uv_index,dew_point_2m'+
+    '&hourly=temperature_2m,precipitation_probability,weather_code,is_day&daily=weather_code,temperature_2m_max,temperature_2m_min,sunrise,sunset,uv_index_max,precipitation_probability_max,wind_speed_10m_max'+
+    '&timezone=auto&forecast_days=7').then(j=>{
+    if(!j||!j.current)return;
+    S.wx={j,t:Date.now()};ls.set('alWx',S.wx);
+    const pm=j.current.pressure_msl;
+    if(pm&&S.p!=null){const q=S.qnh;const err=15;if(!q||q.src!=='manual'||Date.now()-q.t>6*36e5){if(!q||qErr(q)>err)setQnh(pm,'weather',err)}}
+    renderWx();tick();
+  }).catch(()=>{});
+  nfetch('https://air-quality-api.open-meteo.com/v1/air-quality?latitude='+la+'&longitude='+lo+'&current=us_aqi,pm2_5,pm10').then(j=>{
+    if(j&&j.current){S.aq={c:j.current,t:Date.now()};ls.set('alAq',S.aq);renderWx()}
+  }).catch(()=>{});
+}
+
+/* ---------- altitude fusion ---------- */
+function best(){
+  const out=[];const l=S.loc;
+  if(S.p!=null&&S.qnh){out.push({k:'baro',h:baroAlt(S.p,S.qnh.v),e:qErr(S.qnh)})}
+  if(l&&l.msl!=null){const v=l.vacc!=null?l.vacc:(l.hacc!=null?l.hacc*1.5:30);out.push({k:'gps',h:l.msl,e:Math.max(3,v)})}
+  if(S.dem&&l&&dist(S.dem.lat,S.dem.lon,l.lat,l.lon)<.3){out.push({k:'dem',h:S.dem.v,e:12})}
+  if(S.p!=null&&!S.qnh){out.push({k:'std',h:baroAlt(S.p,1013.25),e:150})}
+  out.sort((a,b)=>a.e-b.e);
+  return {list:out,b:out[0]||null};
+}
+const SRC={
+  baro:['Barometer','Pressure sensor, calibrated'],
+  gps:['GPS satellites','Height above sea level from the GPS chip'],
+  dem:['Terrain map','Ground height here (online, 30–90 m map)'],
+  std:['Barometer (uncalibrated)','Standard atmosphere, not yet calibrated']
+};
+const ICON={
+  baro:'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#6fe3ff" stroke-width="2"><circle cx="12" cy="13" r="8"/><path d="M12 13l4-4M12 3v2"/></svg>',
+  gps:'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#6fe3ff" stroke-width="2"><path d="M4 12l6-6 4 4-6 6zM14 10l3 3M13 18a5 5 0 0 0 5-5M13 22a9 9 0 0 0 9-9"/></svg>',
+  dem:'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#6fe3ff" stroke-width="2"><path d="M2 20l7-11 4 6 3-4 6 9z"/></svg>',
+  std:'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#9fb0cf" stroke-width="2"><circle cx="12" cy="13" r="8"/><path d="M12 13l4-4"/></svg>'
+};
+let lastTick=0,tickT=0;const vsH=[];
+function vsAdd(t,h){
+  vsH.push([t,h]);while(vsH.length&&t-vsH[0][0]>8000)vsH.shift();
+  if(vsH.length<5){return}
+  let n=vsH.length,sx=0,sy=0,sxx=0,sxy=0;const t0=vsH[0][0];
+  for(const[x0,y]of vsH){const x=(x0-t0)/6e4;sx+=x;sy+=y;sxx+=x*x;sxy+=x*y}
+  const d=n*sxx-sx*sx;if(!d)return;
+  const r=(n*sxy-sx*sy)/d,mv=Math.abs(M(r))<(S.unit==='ft'?3:1)?0:M(r);
+  $('vsVal').textContent=(mv>0?'+':'')+fmt(mv);$('vsU').textContent=U()+'/min';
+  $('vsArrow').textContent=mv>0?'▲':mv<0?'▼':'●';$('vsTxt').textContent=mv>0?'climbing':mv<0?'descending':'steady';
+  $('vs').className='vs'+(mv>0?' upv':mv<0?' dnv':'');
+}
+function tick(){
+  const now=Date.now();if(now-lastTick<90){if(!tickT)tickT=setTimeout(()=>{tickT=0;tick()},95);return}lastTick=now;
+  const {list,b}=best();
+  if(b){
+    const a=b.k==='baro'?.55:.35;
+    S.shown=S.shown==null||Math.abs(S.shown-b.h)>50?b.h:S.shown*(1-a)+b.h*a;
+    vsAdd(now,b.k==='baro'||b.k==='std'?baroAlt(S.p,S.qnh?S.qnh.v:1013.25):b.h);
+    $('altBig').textContent=fmt(M(S.shown));
+    $('altAcc').innerHTML='Accuracy about <b>± '+fmt(M(b.e))+' '+U()+'</b>';
+    $('altSrc').textContent='Using: '+SRC[b.k][0];
+    const pct=Math.max(0,Math.min(100,S.shown/8849*100));$('scaleMe').style.left=pct+'%';
+  }
+  $('altUnit').textContent=U();
+  $('srcs').innerHTML=(list.length?list:[]).map((s,i)=>'<div class="src'+(i===0?' best':'')+'"><span class="ic">'+ICON[s.k]+'</span><span><span class="nm">'+SRC[s.k][0]+'</span><small>'+SRC[s.k][1]+'</small></span><span class="v num">'+fmt(M(s.h))+' '+U()+'<small>± '+fmt(M(s.e))+'</small></span></div>').join('')
+    +missing(list);
+  const q=S.qnh;
+  $('calibTag').textContent=q?('Calibrated '+ago(q.t)+' · '+({gps:'GPS',weather:'weather',manual:'you'}[q.src]||'')):(S.status.baro?'Calibrating…':'');
+  renderTiles(b);renderTools(b);trend();
+}
+function missing(list){
+  const ks=list.map(x=>x.k),out=[];
+  if(!ks.includes('gps'))out.push(['gps',S.status.perm===false?'Location not allowed':S.status.gpsOn===false?'GPS is off':'Searching for satellites'+(S.satsView>0?' ('+S.sats+'/'+S.satsView+')':'')+'… go outside for a clear sky']);
+  if(!ks.includes('baro')&&!ks.includes('std'))out.push(['baro',S.status.baro===false?'This phone has no barometer':'Waiting for sensor']);
+  if(!ks.includes('dem'))out.push(['dem',online()?'Loading…':'Needs internet (optional)']);
+  return out.map(([k,t])=>'<div class="src"><span class="ic" style="opacity:.5">'+ICON[k]+'</span><span><span class="nm" style="color:var(--mut)">'+SRC[k][0]+'</span><small>'+esc(t)+'</small></span><span class="v" style="color:var(--mut)">–</span></div>').join('');
+}
+function ago(t){const m=Math.round((Date.now()-t)/6e4);return m<1?'just now':m<60?m+' min ago':Math.round(m/60)+' h ago'}
+
+function renderTiles(b){
+  const p=S.p!=null?S.p:(b?stdP(b.h):null);
+  $('tP').innerHTML=p!=null?fmt(p,1)+' <small>hPa</small>':'–';
+  $('tP2').textContent=S.p!=null?'Barometer · sea level '+(S.qnh?fmt(S.qnh.v,1)+' hPa':'–'):'Estimated from altitude';
+  $('tB').innerHTML=p!=null?fmt(boil(p),1)+' <small>°C</small>':'–';
+  $('tO').innerHTML=p!=null?fmt(p/1013.25*100)+' <small>%</small>':'–';
+  $('tO2').textContent=p!=null?'Like breathing '+fmt(20.9*p/1013.25,1)+'% oxygen at sea level':'Compared with sea level';
+}
+
+/* pressure trend, stored every 5 min */
+function trend(){
+  if(S.p==null)return;
+  let h=ls.get('alPH',[]);const now=Date.now();
+  if(!h.length||now-h[h.length-1].t>5*6e4){h.push({t:now,p:+S.p.toFixed(2)});h=h.filter(x=>now-x.t<6*36e5);ls.set('alPH',h)}
+  const old=h.find(x=>now-x.t<=3.2*36e5&&now-x.t>=2.5*36e5)||(h.length>3?h[0]:null);
+  if(!old){$('tTr').textContent='–';$('tTr2').textContent='Needs a few readings over time';return}
+  const d=S.p-old.p,hrs=(now-old.t)/36e5,r=d/hrs*3;
+  $('tTr').innerHTML='<span class="'+(r>0.5?'up':r<-0.5?'down':'')+'">'+(r>0?'▲ +':r<0?'▼ ':'')+fmt(r,1)+'</span> <small>hPa</small>';
+  let txt='Steady: little change expected';
+  if(r<=-6)txt='Falling fast: storm or strong wind likely soon';else if(r<=-2)txt='Falling: clouds and rain becoming likely';
+  else if(r>=2)txt='Rising: weather improving, clearing skies';
+  $('tTr2').textContent=txt+' (if you stayed in one place)';
+  $('offWx').textContent='Pressure change over '+fmt(hrs,1)+' h: '+(r>0?'+':'')+fmt(r,1)+' hPa per 3 h. '+txt+'.';
+}
+
+/* ---------- weather ---------- */
+const WMO={0:'Clear sky',1:'Mainly clear',2:'Partly cloudy',3:'Overcast',45:'Fog',48:'Freezing fog',51:'Light drizzle',53:'Drizzle',55:'Heavy drizzle',56:'Freezing drizzle',57:'Freezing drizzle',61:'Light rain',63:'Rain',65:'Heavy rain',66:'Freezing rain',67:'Freezing rain',71:'Light snow',73:'Snow',75:'Heavy snow',77:'Snow grains',80:'Rain showers',81:'Rain showers',82:'Violent showers',85:'Snow showers',86:'Heavy snow showers',95:'Thunderstorm',96:'Thunderstorm, hail',99:'Thunderstorm, hail'};
+function wIcon(c,day,s){
+  s=s||40;const sun='<circle cx="16" cy="16" r="7" fill="#ffb547"/>',moon='<path d="M20 8a9 9 0 1 0 6 13 8 8 0 0 1-6-13z" fill="#cfd9ee"/>';
+  const cl='<path d="M10 34h22a7 7 0 0 0 0-14 10 10 0 0 0-19-2 8 8 0 0 0-3 16z" fill="#dfe8f7"/>',dk='<path d="M10 34h22a7 7 0 0 0 0-14 10 10 0 0 0-19-2 8 8 0 0 0-3 16z" fill="#8fa2c4"/>';
+  let g;
+  if(c===0)g=day?'<g transform="translate(4 4)">'+sun+'<g stroke="#ffb547" stroke-width="2.5" stroke-linecap="round"><path d="M16 2v3M16 27v3M2 16h3M27 16h3M6 6l2 2M24 24l2 2M6 26l2-2M24 8l2-2"/></g></g>':'<g transform="translate(4 4)">'+moon+'</g>';
+  else if(c<=2)g=(day?sun:moon)+cl;
+  else if(c===3)g=dk;
+  else if(c<=48)g=dk+'<g stroke="#cfd9ee" stroke-width="2.5" stroke-linecap="round"><path d="M8 38h26M12 42h20"/></g>';
+  else if(c>=71&&c<=77||c>=85&&c<=86)g=cl+'<g fill="#fff"><circle cx="14" cy="40" r="2"/><circle cx="22" cy="42" r="2"/><circle cx="30" cy="40" r="2"/></g>';
+  else if(c>=95)g=dk+'<path d="M22 34l-5 8h5l-3 6 8-10h-5l3-4z" fill="#ffcf5c"/>';
+  else g=dk+'<g stroke="#6fe3ff" stroke-width="2.5" stroke-linecap="round"><path d="M14 38l-2 5M22 38l-2 5M30 38l-2 5"/></g>';
+  return '<svg width="'+s+'" height="'+s+'" viewBox="0 0 44 48" aria-hidden="true">'+g+'</svg>';
+}
+const compassPt=d=>['N','NE','E','SE','S','SW','W','NW'][Math.round(d/45)%8];
+function renderWx(){
+  const w=S.wx;if(!w)return;const j=w.j,c=j.current,old=Date.now()-w.t>60*6e4;
+  $('wxTime').textContent='Updated '+ago(w.t);
+  $('wxNow').innerHTML='<div class="now">'+wIcon(c.weather_code,c.is_day,84)+'<div><div class="tmp num">'+fmt(c.temperature_2m)+'<small>°C</small></div><div class="desc">'+esc(WMO[c.weather_code]||'')+'</div><div class="feels">Feels like '+fmt(c.apparent_temperature)+'°C · Dew point '+fmt(c.dew_point_2m)+'°C</div></div></div>'+
+    (old||!online()?'<div class="stale">'+(online()?'Showing saved weather':'Offline · showing saved weather')+' from '+ago(w.t)+'</div>':'');
+  const aq=S.aq&&S.aq.c,aqi=aq&&aq.us_aqi;
+  const aqTxt=aqi==null?'–':aqi<=50?'Good':aqi<=100?'Moderate':aqi<=150?'Unhealthy for some':aqi<=200?'Unhealthy':'Very unhealthy';
+  const tiles=[
+    ['Humidity',fmt(c.relative_humidity_2m)+' <small>%</small>','Cloud cover '+fmt(c.cloud_cover)+'%'],
+    ['Wind',fmt(c.wind_speed_10m)+' <small>km/h</small>','From '+compassPt(c.wind_direction_10m)+' · gusts '+fmt(c.wind_gusts_10m)+' km/h'],
+    ['Pressure (sea level)',fmt(c.pressure_msl)+' <small>hPa</small>','At ground '+fmt(c.surface_pressure)+' hPa'],
+    ['Visibility',c.visibility!=null?fmt(c.visibility/1000,1)+' <small>km</small>':'–','Precipitation '+fmt(c.precipitation,1)+' mm'],
+    ['UV index',fmt(c.uv_index,1),c.uv_index>=8?'Very high: protect skin and eyes':c.uv_index>=6?'High: sunglasses and sunscreen':c.uv_index>=3?'Moderate':'Low'],
+    ['Air quality',aqi!=null?fmt(aqi)+' <small>AQI</small>':'–',aqi!=null?aqTxt+' · PM2.5 '+fmt(aq.pm2_5)+' µg/m³':'US AQI']
+  ];
+  $('wxGrid').innerHTML=tiles.map(t=>'<div class="tile"><div class="k">'+t[0]+'</div><div class="val num">'+t[1]+'</div><div class="sub">'+esc(t[2])+'</div></div>').join('');
+  const H=j.hourly,nowIso=c.time,start=Math.max(0,H.time.findIndex(t=>t>=nowIso));
+  $('wxHours').innerHTML=H.time.slice(start,start+24).map((t,k)=>{const i=start+k;return '<div class="hr"><div class="t">'+(k?t.slice(11,16):'Now')+'</div>'+wIcon(H.weather_code[i],H.is_day[i],34)+'<div class="d num">'+fmt(H.temperature_2m[i])+'°</div><div class="r">'+(H.precipitation_probability[i]?H.precipitation_probability[i]+'%':'&nbsp;')+'</div></div>'}).join('');
+  const D=j.daily,lo=Math.min(...D.temperature_2m_min),hi=Math.max(...D.temperature_2m_max),span=Math.max(1,hi-lo);
+  $('wxDays').innerHTML=D.time.map((t,i)=>{const d=new Date(t+'T12:00');const nm=i?d.toLocaleDateString('en-US',{weekday:'short'}):'Today';
+    const a=(D.temperature_2m_min[i]-lo)/span*100,b=(D.temperature_2m_max[i]-lo)/span*100;
+    return '<div class="day"><span>'+nm+'</span>'+wIcon(D.weather_code[i],1,28)+'<span class="num" style="color:var(--mut);text-align:right">'+fmt(D.temperature_2m_min[i])+'°</span><span class="tbar"><i style="left:'+a+'%;right:'+(100-b)+'%"></i></span><span class="num">'+fmt(D.temperature_2m_max[i])+'°</span></div>'}).join('');
+}
+
+/* ---------- tools ---------- */
+const rad=Math.PI/180,J1970=2440588,J2000=2451545,dayMs=864e5,eps=rad*23.4397;
+function sunTimes(date,lat,lng,h){
+  const toDays=d=>d.valueOf()/dayMs-.5+J1970-J2000,fromJ=j=>new Date((j+.5-J1970)*dayMs);
+  const lw=rad*-lng,phi=rad*lat,d=toDays(date),n=Math.round(d-.0009-lw/(2*Math.PI));
+  const ds=.0009+lw/(2*Math.PI)+n,Mn=rad*(357.5291+.98560028*ds);
+  const L=Mn+rad*(1.9148*Math.sin(Mn)+.02*Math.sin(2*Mn)+.0003*Math.sin(3*Mn))+rad*102.9372+Math.PI;
+  const dec=Math.asin(Math.sin(eps)*Math.sin(L)),Jnoon=J2000+ds+.0053*Math.sin(Mn)-.0069*Math.sin(2*L);
+  const h0=(-.833-2.076*Math.sqrt(Math.max(0,h||0))/60)*rad;
+  const w=Math.acos((Math.sin(h0)-Math.sin(phi)*Math.sin(dec))/(Math.cos(phi)*Math.cos(dec)));
+  const Jset=J2000+(.0009+(w+lw)/(2*Math.PI)+n)+.0053*Math.sin(Mn)-.0069*Math.sin(2*L);
+  return {rise:fromJ(Jnoon-(Jset-Jnoon)),set:fromJ(Jset),noon:fromJ(Jnoon)};
+}
+const tm=d=>isNaN(d)?'–':d.toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'});
+const dms=(v,p,n)=>{if(v==null)return '–';const a=Math.abs(v),D=Math.floor(a),m=Math.floor((a-D)*60),s=((a-D)*60-m)*60;return D+'° '+m+'′ '+s.toFixed(1)+'″ '+(v>=0?p:n)};
+let lastTools=0;
+function renderTools(b){
+  if(S.hdg!=null){$('hdg').innerHTML=fmt(S.hdg)+'° <small>'+compassPt(S.hdg)+'</small>';$('dial').style.transform='rotate('+(-S.hdg)+'deg)';$('hdg2').textContent='True north · hold the phone flat'}
+  else $('hdg2').textContent=S.status.compass===false?'This phone has no compass sensor':'Hold the phone flat';
+  const now=Date.now();if(now-lastTools<1000)return;lastTools=now;
+  const l=S.loc;
+  if(l){
+    const rows=[['Latitude',dms(l.lat,'N','S')],['Longitude',dms(l.lon,'E','W')],['Decimal',l.lat.toFixed(5)+', '+l.lon.toFixed(5)],
+      ['Horizontal accuracy',l.hacc!=null?'± '+fmt(M(l.hacc))+' '+U():'–'],['Satellites',S.satsView>0?S.sats+' used of '+S.satsView+' seen':'–'],
+      ['Speed',l.speed!=null?fmt(l.speed*3.6,1)+' km/h':'–'],['GPS height (ellipsoid)',l.ell!=null?fmt(M(l.ell))+' '+U():'–'],['Sea-level method',l.mslSrc||'–'],['Source',l.provider==='gps'?'GPS satellites (offline)':'Network location']];
+    $('pos').innerHTML=rows.map(r=>'<dt>'+r[0]+'</dt><dd>'+esc(r[1])+'</dd>').join('');
+    const st=sunTimes(new Date(),l.lat,l.lon,b?b.h:0);
+    const dl=(st.set-st.rise)/36e5;
+    $('sun').innerHTML=[['Sunrise',tm(st.rise)],['Solar noon',tm(st.noon)],['Sunset',tm(st.set)],['Daylight',isNaN(dl)?'–':Math.floor(dl)+' h '+Math.round(dl%1*60)+' min']].map(r=>'<dt>'+r[0]+'</dt><dd>'+r[1]+'</dd>').join('');
+  }
+}
+
+/* ---------- status, place ---------- */
+function renderStatus(){
+  const st=S.status;
+  $('pNet').className='pill '+(st.online?'on':'off');$('pNet').lastChild.textContent=st.online?'Online':'Offline';
+  const fix=S.loc&&S.loc.provider==='gps'&&Date.now()-S.loc.time<15000;
+  $('pGps').className='pill '+(!st.perm||!st.gpsOn?'off':fix?'on':'mid');
+  $('pGps').lastChild.textContent=!st.perm?'No permission':!st.gpsOn?'GPS off':fix?'GPS '+(S.sats>0?S.sats:''):'Searching';
+  const ban=$('permBan');
+  if(!st.perm){ban.hidden=false;$('permTxt').textContent='Altura needs your location to measure altitude with GPS.';$('permBtn').textContent='Allow';$('permBtn').onclick=()=>A&&A.requestPermission()}
+  else if(!st.gpsOn){ban.hidden=false;$('permTxt').textContent='Turn on Location (GPS) for satellite altitude.';$('permBtn').textContent='Settings';$('permBtn').onclick=()=>A&&A.openLocationSettings()}
+  else ban.hidden=true;
+  $('dev').textContent=st.model?'Your device: '+st.model+(st.baro?' · has barometer':' · no barometer (GPS only offline)'):'';
+  if(st.online)maybeOnline();
+}
+function renderPlace(){
+  const p=S.place;if(!p){return}
+  $('place').textContent=[p.n,p.d&&p.d!==p.n?p.d:'',p.c].filter(Boolean).join(', ');
+}
+
+/* ---------- controls ---------- */
+document.querySelector('.tabs').addEventListener('click',e=>{
+  const b=e.target.closest('button');if(!b)return;
+  for(const x of document.querySelectorAll('.tabs button'))x.setAttribute('aria-selected',x===b);
+  for(const v of ['alt','wx','tools'])$('v-'+v).hidden=v!==b.dataset.v;
+  window.scrollTo(0,0);
+});
+$('unitBtn').onclick=()=>{S.unit=S.unit==='m'?'ft':'m';ls.set('alUnit',S.unit);$('calIn').placeholder='Known altitude ('+S.unit+')';lastTick=0;lastTools=0;tick()};
+$('calIn').placeholder='Known altitude ('+S.unit+')';
+$('calForm').addEventListener('submit',e=>{
+  e.preventDefault();const v=parseFloat(String($('calIn').value).replace(',', '.'));
+  if(isNaN(v)){$('calMsg').textContent='Enter a number first.';return}
+  if(S.p==null){$('calMsg').textContent='This phone has no barometer, so there is nothing to calibrate. GPS is used instead.';return}
+  const h=S.unit==='ft'?v/3.28084:v;
+  setQnh(qnhFrom(S.p,h),'manual',3);S.shown=null;lastTick=0;tick();
+  $('calMsg').textContent='Calibrated to '+fmt(v)+' '+S.unit+'. Good for a few hours; weather changes slowly shift it.';$('calIn').value='';
+});
+$('calReset').onclick=()=>{S.qnh=null;ls.set('alQnh',null);S.gpsBuf=[];S.shown=null;lastTick=0;tick();$('calMsg').textContent='Calibration cleared. Altura will recalibrate from GPS or weather data.'};
+
+/* ---------- start ---------- */
+renderPlace();renderWx();tick();
+setInterval(()=>{if(A)A.status();lastTick=0;tick()},5000);
+if(!A&&navigator.geolocation){
+  S.status={perm:true,gpsOn:true,online:navigator.onLine,baro:false,compass:false};renderStatus();
+  navigator.geolocation.watchPosition(p=>onLoc({lat:p.coords.latitude,lon:p.coords.longitude,hacc:p.coords.accuracy,vacc:p.coords.altitudeAccuracy,ell:p.coords.altitude,msl:p.coords.altitude,mslSrc:'Browser',provider:'gps',time:Date.now(),speed:p.coords.speed}),()=>{},{enableHighAccuracy:true});
+}
+}
+</script>
+</body>
+</html>
